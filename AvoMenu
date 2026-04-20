@@ -1,0 +1,292 @@
+--// SERVICES
+local Players = game:GetService("Players")
+local UIS = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+
+local player = Players.LocalPlayer
+local char = player.Character or player.CharacterAdded:Wait()
+local root = char:WaitForChild("HumanoidRootPart")
+local humanoid = char:WaitForChild("Humanoid")
+
+player.CharacterAdded:Connect(function(c)
+	char = c
+	root = c:WaitForChild("HumanoidRootPart")
+	humanoid = c:WaitForChild("Humanoid")
+end)
+
+------------------------------------------------
+-- UI
+------------------------------------------------
+local gui = Instance.new("ScreenGui", player:WaitForChild("PlayerGui"))
+gui.Name = "Avo Menu"
+
+local frame = Instance.new("Frame", gui)
+frame.Size = UDim2.new(0, 400, 0, 520)
+frame.Position = UDim2.new(0.05,0,0.2,0)
+frame.BackgroundColor3 = Color3.fromRGB(15,15,20)
+frame.BackgroundTransparency = 0.25
+frame.Active = true
+frame.Draggable = true
+
+Instance.new("UICorner", frame).CornerRadius = UDim.new(0,12)
+local stroke = Instance.new("UIStroke", frame)
+stroke.Color = Color3.fromRGB(80,80,255)
+
+local title = Instance.new("TextLabel", frame)
+title.Size = UDim2.new(1,0,0,40)
+title.Text = "Avo Menu"
+title.BackgroundTransparency = 1
+title.TextColor3 = Color3.new(1,1,1)
+title.Font = Enum.Font.GothamBold
+title.TextSize = 18
+
+------------------------------------------------
+-- SPEED
+------------------------------------------------
+local speed = 80
+
+local speedBox = Instance.new("TextBox", frame)
+speedBox.Size = UDim2.new(0.9,0,0,30)
+speedBox.Position = UDim2.new(0.05,0,0,50)
+speedBox.PlaceholderText = "Speed (10 - 1500)"
+speedBox.BackgroundTransparency = 0.3
+
+speedBox.FocusLost:Connect(function()
+	local n = tonumber(speedBox.Text)
+	if n then speed = math.clamp(n, 10, 1500) end
+end)
+
+------------------------------------------------
+-- FLY
+------------------------------------------------
+local flying = false
+local bv, bg
+
+local flyBtn = Instance.new("TextButton", frame)
+flyBtn.Size = UDim2.new(0.9,0,0,30)
+flyBtn.Position = UDim2.new(0.05,0,0,90)
+flyBtn.Text = "Fly OFF"
+
+local function getMoveDir()
+	local cam = workspace.CurrentCamera
+	local v = Vector3.zero
+
+	if UIS:IsKeyDown(Enum.KeyCode.W) then v += cam.CFrame.LookVector end
+	if UIS:IsKeyDown(Enum.KeyCode.S) then v -= cam.CFrame.LookVector end
+	if UIS:IsKeyDown(Enum.KeyCode.A) then v -= cam.CFrame.RightVector end
+	if UIS:IsKeyDown(Enum.KeyCode.D) then v += cam.CFrame.RightVector end
+	if UIS:IsKeyDown(Enum.KeyCode.Space) then v += Vector3.yAxis end
+	if UIS:IsKeyDown(Enum.KeyCode.LeftControl) then v -= Vector3.yAxis end
+
+	return v.Magnitude > 0 and v.Unit or Vector3.zero
+end
+
+flyBtn.MouseButton1Click:Connect(function()
+	flying = not flying
+	flyBtn.Text = flying and "Fly ON" or "Fly OFF"
+
+	if flying then
+		humanoid.PlatformStand = true
+
+		bg = Instance.new("BodyGyro", root)
+		bg.MaxTorque = Vector3.new(1e9,1e9,1e9)
+
+		bv = Instance.new("BodyVelocity", root)
+		bv.MaxForce = Vector3.new(1e9,1e9,1e9)
+	else
+		humanoid.PlatformStand = false
+		if bv then bv:Destroy() end
+		if bg then bg:Destroy() end
+	end
+end)
+
+------------------------------------------------
+-- ESP RAINBOW
+------------------------------------------------
+local espEnabled = false
+local espObjects = {}
+
+local espBtn = Instance.new("TextButton", frame)
+espBtn.Size = UDim2.new(0.9,0,0,30)
+espBtn.Position = UDim2.new(0.05,0,0,130)
+espBtn.Text = "ESP OFF"
+
+local function rainbowColor()
+	return Color3.fromHSV((tick()%5)/5,1,1)
+end
+
+local function createESP(plr)
+	if plr == player then return end
+
+	plr.CharacterAdded:Connect(function(c)
+		local h = Instance.new("Highlight")
+		h.FillTransparency = 0.5
+		h.OutlineTransparency = 0
+		h.Enabled = false
+		h.Parent = c
+
+		table.insert(espObjects, h)
+	end)
+end
+
+for _,p in pairs(Players:GetPlayers()) do createESP(p) end
+Players.PlayerAdded:Connect(createESP)
+
+espBtn.MouseButton1Click:Connect(function()
+	espEnabled = not espEnabled
+	espBtn.Text = espEnabled and "ESP ON" or "ESP OFF"
+end)
+
+------------------------------------------------
+-- TELEPORT
+------------------------------------------------
+local tpBtn = Instance.new("TextButton", frame)
+tpBtn.Size = UDim2.new(0.9,0,0,30)
+tpBtn.Position = UDim2.new(0.05,0,0,170)
+tpBtn.Text = "Teleport List"
+
+local tpList = Instance.new("ScrollingFrame", frame)
+tpList.Size = UDim2.new(0.9,0,0,80)
+tpList.Position = UDim2.new(0.05,0,0,210)
+tpList.Visible = false
+
+Instance.new("UIListLayout", tpList)
+
+tpBtn.MouseButton1Click:Connect(function()
+	tpList.Visible = not tpList.Visible
+end)
+
+local function refreshTP()
+	tpList:ClearAllChildren()
+	Instance.new("UIListLayout", tpList)
+
+	for _,p in pairs(Players:GetPlayers()) do
+		if p ~= player then
+			local b = Instance.new("TextButton", tpList)
+			b.Size = UDim2.new(1,0,0,25)
+			b.Text = p.Name
+
+			b.MouseButton1Click:Connect(function()
+				if p.Character then
+					root.CFrame = p.Character.HumanoidRootPart.CFrame
+				end
+			end)
+		end
+	end
+end
+
+Players.PlayerAdded:Connect(refreshTP)
+Players.PlayerRemoving:Connect(refreshTP)
+refreshTP()
+
+------------------------------------------------
+-- FOLLOW / UNFOLLOW
+------------------------------------------------
+local following = nil
+
+local followBtn = Instance.new("TextButton", frame)
+followBtn.Size = UDim2.new(0.45,0,0,30)
+followBtn.Position = UDim2.new(0.05,0,0,300)
+followBtn.Text = "Follow"
+
+local unfollowBtn = Instance.new("TextButton", frame)
+unfollowBtn.Size = UDim2.new(0.45,0,0,30)
+unfollowBtn.Position = UDim2.new(0.5,0,0,300)
+unfollowBtn.Text = "Unfollow"
+
+local followList = Instance.new("ScrollingFrame", frame)
+followList.Size = UDim2.new(0.9,0,0,80)
+followList.Position = UDim2.new(0.05,0,0,340)
+followList.Visible = false
+
+Instance.new("UIListLayout", followList)
+
+followBtn.MouseButton1Click:Connect(function()
+	followList.Visible = not followList.Visible
+end)
+
+unfollowBtn.MouseButton1Click:Connect(function()
+	following = nil
+end)
+
+local function refreshFollow()
+	followList:ClearAllChildren()
+	Instance.new("UIListLayout", followList)
+
+	for _,p in pairs(Players:GetPlayers()) do
+		if p ~= player then
+			local b = Instance.new("TextButton", followList)
+			b.Size = UDim2.new(1,0,0,25)
+			b.Text = p.Name
+
+			b.MouseButton1Click:Connect(function()
+				following = p
+			end)
+		end
+	end
+end
+
+Players.PlayerAdded:Connect(refreshFollow)
+Players.PlayerRemoving:Connect(refreshFollow)
+refreshFollow()
+
+------------------------------------------------
+-- NOCLIP
+------------------------------------------------
+local noclip = false
+
+local noclipBtn = Instance.new("TextButton", frame)
+noclipBtn.Size = UDim2.new(0.9,0,0,30)
+noclipBtn.Position = UDim2.new(0.05,0,0,440)
+noclipBtn.Text = "Noclip OFF"
+
+noclipBtn.MouseButton1Click:Connect(function()
+	noclip = not noclip
+	noclipBtn.Text = noclip and "Noclip ON" or "Noclip OFF"
+end)
+
+------------------------------------------------
+-- LOOPS (OPTIMISÉ)
+------------------------------------------------
+RunService.RenderStepped:Connect(function()
+	-- FLY
+	if flying and bv and bg then
+		bv.Velocity = getMoveDir() * speed
+		bg.CFrame = workspace.CurrentCamera.CFrame
+	end
+
+	-- ESP
+	if espEnabled then
+		local color = rainbowColor()
+		for _,h in pairs(espObjects) do
+			if h and h.Parent then
+				h.Enabled = true
+				h.FillColor = color
+				h.OutlineColor = Color3.new(1,1,1)
+			end
+		end
+	else
+		for _,h in pairs(espObjects) do
+			if h then h.Enabled = false end
+		end
+	end
+
+	-- FOLLOW
+	if following and following.Character then
+		local target = following.Character:FindFirstChild("HumanoidRootPart")
+		if target then
+			local goal = target.Position + (target.CFrame.LookVector * -4)
+			root.CFrame = CFrame.new(root.Position:Lerp(goal, 0.2), target.Position)
+		end
+	end
+end)
+
+RunService.Stepped:Connect(function()
+	if noclip and char then
+		for _,v in pairs(char:GetDescendants()) do
+			if v:IsA("BasePart") then
+				v.CanCollide = false
+			end
+		end
+	end
+end)
